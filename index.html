@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our Love's Beautiful Trajectory</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom CSS for a romantic, light theme */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7; /* Soft off-white background */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        #drawingCanvas {
+            background-color: #ffffff; /* Pure white canvas */
+            border: 4px solid #f99; /* Soft pink border for a romantic touch */
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(255, 100, 100, 0.2); /* Soft red glow shadow */
+        }
+        .container {
+            max-width: 650px;
+            width: 100%;
+        }
+        .romantic-heading {
+            font-family: serif; /* Use a serif font for a classic touch */
+            color: #900; /* Deep romantic red */
+        }
+    </style>
+</head>
+<body>
+    <div class="container p-4">
+        <!-- New romantic heading and message -->
+        <h1 class="text-4xl font-bold mb-3 text-center romantic-heading">A Visualization of Our Infinite Love</h1>
+        <p id="statusMessage" class="text-xl text-gray-600 mb-6 text-center">
+            Drawing the first lines of our shared journey...
+        </p>
+        <canvas id="drawingCanvas" width="600" height="600"></canvas>
+    </div>
+
+    <script>
+        // Get canvas and context
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Drawing Constants
+        const K_MAX = 2500;
+        let currentK = 1;
+        const SCALE = 200; 
+        const CENTER_X = canvas.width / 2;
+        const CENTER_Y = canvas.height / 2;
+        const DRAW_PER_FRAME = 2; // Reduced speed to make the drawing more deliberate (was 3)
+        const PI = Math.PI;
+
+        const statusMessage = document.getElementById('statusMessage');
+
+        /**
+         * Calculates ellipse parameters (center, a, b, angle) for a given k.
+         * (The core mathematical logic remains the same)
+         */
+        function calculateEllipseParams(k) {
+            const K_MAX_F = K_MAX; 
+            const angle_k = 2 * PI * k / K_MAX_F;
+            const angle_k_1875 = 2 * PI * k / 1875;
+            const angle_k_625 = PI * k / 625;
+            const angle_k_2500_4 = 4 * PI * k / 2500; 
+            const offset_angle = 68 * PI * k / 2500; 
+
+            // A(k) calculation (Real component of the center)
+            const A_k = (-3/2) * (Math.sin(angle_k) ** 3) + (3/10) * (Math.sin(angle_k) ** 7);
+            
+            // B(k) calculation (Imaginary component of the center)
+            const B_k = Math.sin(angle_k_1875 + PI/6) + (1/4) * (Math.sin(angle_k_1875 + PI/6) ** 3);
+            
+            // C(k) calculation (Magnitude of the semi-focal distance, 'c')
+            const C_k = (2/15) - (1/8) * Math.cos(angle_k_625);
+            
+            // D(k) is the Eccentricity (e)
+            const eccentricity = (49/50) - (1/7) * (Math.sin(angle_k_2500_4) ** 4);
+            
+            // Center (h, k)
+            const center_x = A_k;
+            const center_y = B_k;
+
+            // Semi-focal distance (c)
+            const c = C_k;
+            
+            // Semi-major axis (a)
+            const a = c / (eccentricity + 1e-9); 
+            
+            // Semi-minor axis (b)
+            const b = a * Math.sqrt(Math.max(0, 1 - eccentricity ** 2)); 
+            
+            // Rotation angle
+            const angle = offset_angle; 
+
+            return { center_x, center_y, a, b, angle };
+        }
+
+        /**
+         * Draws a single ellipse on the canvas.
+         */
+        function drawEllipse(params, color) {
+            const { center_x, center_y, a, b, angle } = params;
+            
+            // Transform coordinates to canvas space
+            const h = CENTER_X + center_x * SCALE;
+            const v = CENTER_Y - center_y * SCALE; 
+
+            ctx.beginPath();
+            ctx.ellipse(
+                h, 
+                v, 
+                a * SCALE,      
+                b * SCALE,      
+                angle,          
+                0,              
+                2 * PI          
+            );
+            
+            ctx.strokeStyle = color; 
+            ctx.lineWidth = 0.5; // Fine line width for intricate detail
+            ctx.stroke();
+        }
+
+        /**
+         * Animation loop using requestAnimationFrame for smooth drawing.
+         */
+        function animate() {
+            let ellipsesDrawn = 0;
+            
+            while (ellipsesDrawn < DRAW_PER_FRAME && currentK <= K_MAX) {
+                const params = calculateEllipseParams(currentK);
+                
+                // --- Romantic Red Color Logic ---
+                // Using a slightly deeper red with moderate transparency to layer beautifully
+                const color = 'rgba(180, 0, 0, 0.4)'; 
+
+                drawEllipse(params, color);
+                
+                // Update status message
+                if (currentK % 100 === 0) {
+                    statusMessage.textContent = `Drawing our shared path, line ${currentK} of ${K_MAX}...`;
+                }
+
+                currentK++;
+                ellipsesDrawn++;
+            }
+
+            if (currentK <= K_MAX) {
+                requestAnimationFrame(animate); // Continue the smooth animation
+            } else {
+                // Final, heartfelt message upon completion
+                statusMessage.innerHTML = 'The drawing is complete. **Just like my love for you, its beautiful complexity has no end.** &hearts;';
+                
+                // Set final style to a solid, bold red
+                ctx.strokeStyle = 'rgba(180, 0, 0, 0.8)';
+                ctx.lineWidth = 0.5;
+            }
+        }
+
+        // Start the animation when the window loads
+        window.onload = function() {
+            animate();
+        };
+
+    </script>
+</body>
+</html>
