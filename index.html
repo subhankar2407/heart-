@@ -50,83 +50,71 @@
         const canvas = document.getElementById('drawingCanvas');
         const ctx = canvas.getContext('2d');
 
-        // Drawing Constants
-        const K_MAX = 2500;
+        // Drawing Constants (Updated for 40,000 Circles)
+        const K_MAX = 40000; // Total number of circles
         let currentK = 1;
-        const SCALE = 200; 
+        const SCALE = 200; // Scaling factor for visual size
         const CENTER_X = canvas.width / 2;
         const CENTER_Y = canvas.height / 2;
-        const DRAW_PER_FRAME = 2; // Reduced speed to make the drawing more deliberate (was 3)
+        const DRAW_PER_FRAME = 40; // Increased speed for 40,000 elements (was 2)
         const PI = Math.PI;
 
         const statusMessage = document.getElementById('statusMessage');
 
         /**
-         * Calculates ellipse parameters (center, a, b, angle) for a given k.
-         * (The core mathematical logic remains the same)
+         * Calculates circle parameters (center X, center Y, radius) for a given k based on the new 40k formulas.
+         * @param {number} k The loop counter (1 to K_MAX).
+         * @returns {object} Circle parameters { center_x, center_y, radius }.
          */
-        function calculateEllipseParams(k) {
+        function calculateCircleParams(k) {
             const K_MAX_F = K_MAX; 
-            const angle_k = 2 * PI * k / K_MAX_F;
-            const angle_k_1875 = 2 * PI * k / 1875;
-            const angle_k_625 = PI * k / 625;
-            const angle_k_2500_4 = 4 * PI * k / 2500; 
-            const offset_angle = 68 * PI * k / 2500; 
+            const pi_k_40k = PI * k / K_MAX_F;
+            const pi_k_141_40k = 141 * pi_k_40k;
 
-            // A(k) calculation (Real component of the center)
-            const A_k = (-3/2) * (Math.sin(angle_k) ** 3) + (3/10) * (Math.sin(angle_k) ** 7);
+            // X(k) calculation (Center X)
+            const X_k = (3/2) * (Math.cos(pi_k_141_40k) ** 9) *
+                (1 - (1/2) * Math.sin(pi_k_40k)) * (1 - (1/4) * (Math.cos(2 * pi_k_40k) ** 30)) * (1 + (Math.cos(32 * pi_k_40k) ** 20)) * (1 - (1/2) * (Math.sin(2 * pi_k_40k) ** 30) * ( (Math.sin(6 * pi_k_40k) ** 10) * 0.5 + 
+                      (1/2) * (Math.sin(18 * pi_k_40k) ** 20) 
+                    )
+                );
             
-            // B(k) calculation (Imaginary component of the center)
-            const B_k = Math.sin(angle_k_1875 + PI/6) + (1/4) * (Math.sin(angle_k_1875 + PI/6) ** 3);
-            
-            // C(k) calculation (Magnitude of the semi-focal distance, 'c')
-            const C_k = (2/15) - (1/8) * Math.cos(angle_k_625);
-            
-            // D(k) is the Eccentricity (e)
-            const eccentricity = (49/50) - (1/7) * (Math.sin(angle_k_2500_4) ** 4);
-            
-            // Center (h, k)
-            const center_x = A_k;
-            const center_y = B_k;
+            // Y(k) calculation (Center Y)
+            const Y_k = Math.cos(2 * pi_k_40k) * (Math.cos(pi_k_141_40k) ** 2) * (1 + (1/4) * (Math.cos(pi_k_40k) ** 24) * (Math.cos(3 * pi_k_40k) ** 24) * (Math.cos(21 * pi_k_40k) ** 24)
+                );
 
-            // Semi-focal distance (c)
-            const c = C_k;
+            // R(k) calculation (Radius)
+            // Note: Interpreted the complex R(k) structure as multiplication for stability, typical for these visuals.
+            const R_k_factor_term = (Math.cos(pi_k_141_40k) ** 14) + (Math.sin(pi_k_141_40k) ** 6);
             
-            // Semi-major axis (a)
-            const a = c / (eccentricity + 1e-9); 
+            const R_k_cos_product = (Math.cos(pi_k_40k) ** 16) * (Math.cos(3 * pi_k_40k) ** 16) * (Math.cos(12 * pi_k_40k) ** 16);
             
-            // Semi-minor axis (b)
-            const b = a * Math.sqrt(Math.max(0, 1 - eccentricity ** 2)); 
+            const R_k = (1/100) + (1/40) * R_k_factor_term * (1 - R_k_cos_product);
             
-            // Rotation angle
-            const angle = offset_angle; 
-
-            return { center_x, center_y, a, b, angle };
+            return { center_x: X_k, center_y: Y_k, radius: R_k };
         }
 
         /**
-         * Draws a single ellipse on the canvas.
+         * Draws a single circle on the canvas.
          */
-        function drawEllipse(params, color) {
-            const { center_x, center_y, a, b, angle } = params;
+        function drawCircle(params, color) {
+            const { center_x, center_y, radius } = params;
             
             // Transform coordinates to canvas space
             const h = CENTER_X + center_x * SCALE;
-            const v = CENTER_Y - center_y * SCALE; 
+            const v = CENTER_Y - center_y * SCALE; // Y-axis is inverted in canvas
 
             ctx.beginPath();
-            ctx.ellipse(
+            // ctx.arc(x, y, radius, startAngle, endAngle)
+            ctx.arc(
                 h, 
                 v, 
-                a * SCALE,      
-                b * SCALE,      
-                angle,          
+                radius * SCALE, // Apply scale to the radius
                 0,              
                 2 * PI          
             );
             
             ctx.strokeStyle = color; 
-            ctx.lineWidth = 0.5; // Fine line width for intricate detail
+            ctx.lineWidth = 0.5; // Fine line width
             ctx.stroke();
         }
 
@@ -134,24 +122,24 @@
          * Animation loop using requestAnimationFrame for smooth drawing.
          */
         function animate() {
-            let ellipsesDrawn = 0;
+            let circlesDrawn = 0;
             
-            while (ellipsesDrawn < DRAW_PER_FRAME && currentK <= K_MAX) {
-                const params = calculateEllipseParams(currentK);
+            while (circlesDrawn < DRAW_PER_FRAME && currentK <= K_MAX) {
+                // Use the new circle calculation function
+                const params = calculateCircleParams(currentK);
                 
                 // --- Romantic Red Color Logic ---
-                // Using a slightly deeper red with moderate transparency to layer beautifully
                 const color = 'rgba(180, 0, 0, 0.4)'; 
 
-                drawEllipse(params, color);
+                drawCircle(params, color);
                 
-                // Update status message
-                if (currentK % 100 === 0) {
-                    statusMessage.textContent = `Drawing our shared path, line ${currentK} of ${K_MAX}...`;
+                // Update status message less frequently due to high K_MAX
+                if (currentK % 1000 === 0) {
+                    statusMessage.textContent = `Drawing our shared path, circle ${currentK} of ${K_MAX}...`;
                 }
 
                 currentK++;
-                ellipsesDrawn++;
+                circlesDrawn++;
             }
 
             if (currentK <= K_MAX) {
@@ -160,7 +148,7 @@
                 // Final, heartfelt message upon completion
                 statusMessage.innerHTML = 'The drawing is complete. **Just like my love for you, its beautiful complexity has no end.** &hearts;';
                 
-                // Set final style to a solid, bold red
+                // Set final style
                 ctx.strokeStyle = 'rgba(180, 0, 0, 0.8)';
                 ctx.lineWidth = 0.5;
             }
